@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Простой платформер</title>
+<style>
+  body { margin:0; overflow:hidden; background:#222; font-family:Arial; }
+  #game { 
+    position:relative; 
+    width:800px; height:500px; 
+    margin:20px auto; 
+    background:linear-gradient(#88f, #447); 
+    border:2px solid #000; 
+    overflow:hidden;
+  }
+  #player {
+    position:absolute;
+    width:40px; height:60px;
+    background:#f80;
+    border:3px solid #c60;
+    border-radius:8px 8px 4px 4px;
+    transition: transform 0.1s;
+  }
+  .platform {
+    position:absolute;
+    background:#555;
+    border:2px solid #333;
+    border-radius:6px;
+    box-shadow:0 4px 8px #0006;
+  }
+  #score {
+    position:absolute;
+    top:10px; left:10px;
+    color:white;
+    font-size:24px;
+    text-shadow:2px 2px 4px #000;
+    pointer-events:none;
+  }
+</style>
+</head>
+<body>
+
+<div id="game">
+  <div id="player"></div>
+  <div id="score">Счёт: 0</div>
+</div>
+
+<script>
+// === Настройки ===
+const GRAVITY = 0.6;
+const JUMP = -13;
+const SPEED = 5;
+
+// === Объекты ===
+const player = {
+  x: 100,
+  y: 300,
+  vx: 0,
+  vy: 0,
+  width: 40,
+  height: 60,
+  onGround: false,
+  elem: document.getElementById('player')
+};
+
+const platforms = [
+  {x:0,   y:460, w:800, h:40},    // пол
+  {x:200, y:380, w:180, h:20},
+  {x:480, y:300, w:140, h:20},
+  {x:100, y:220, w:120, h:20},
+  {x:600, y:140, w:160, h:20}
+];
+
+let score = 0;
+let keys = {};
+
+// === Создаём платформы ===
+const game = document.getElementById('game');
+platforms.forEach(p => {
+  const div = document.createElement('div');
+  div.className = 'platform';
+  div.style.left   = p.x + 'px';
+  div.style.top    = p.y + 'px';
+  div.style.width  = p.w + 'px';
+  div.style.height = p.h + 'px';
+  game.appendChild(div);
+  p.elem = div;
+});
+
+// === Управление ===
+window.addEventListener('keydown', e => keys[e.key.toLowerCase()] = true);
+window.addEventListener('keyup',   e => keys[e.key.toLowerCase()] = false);
+
+// === Игровой цикл ===
+function loop() {
+  // --- Ввод ---
+  player.vx = 0;
+  if (keys['a'] || keys['arrowleft'])  player.vx = -SPEED;
+  if (keys['d'] || keys['arrowright']) player.vx =  SPEED;
+  
+  if ((keys['w'] || keys['arrowup'] || keys[' ']) && player.onGround) {
+    player.vy = JUMP;
+    player.onGround = false;
+  }
+
+  // --- Физика ---
+  player.vy += GRAVITY;
+  player.x += player.vx;
+  player.y += player.vy;
+
+  // --- Столкновения с платформами ---
+  player.onGround = false;
+
+  for (let p of platforms) {
+    // Падаем сверху на платформу
+    if (
+      player.x + player.width  > p.x &&
+      player.x                 < p.x + p.w &&
+      player.y + player.height > p.y &&
+      player.y + player.height < p.y + p.h + player.vy &&
+      player.vy > 0
+    ) {
+      player.y = p.y - player.height;
+      player.vy = 0;
+      player.onGround = true;
+    }
+  }
+
+  // --- Границы экрана ---
+  if (player.x < 0)               player.x = 0;
+  if (player.x > 800 - player.width) player.x = 800 - player.width;
+  if (player.y > 500) {           // упал вниз → рестарт
+    player.x = 100;
+    player.y = 300;
+    player.vy = 0;
+    score = 0;
+  }
+
+  // --- Очки (просто за время) ---
+  score += 0.03;
+  document.getElementById('score').textContent = 'Счёт: ' + Math.floor(score);
+
+  // --- Отрисовка ---
+  player.elem.style.left = player.x + 'px';
+  player.elem.style.top  = player.y + 'px';
+
+  // направление взгляда
+  player.elem.style.transform = player.vx < 0 ? 'scaleX(-1)' : 'scaleX(1)';
+
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+</body>
+</html>
