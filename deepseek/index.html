@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Простой платформер</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: #1a1a2e;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: Arial, sans-serif;
+        }
+        .game-container {
+            background: #16213e;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        canvas {
+            display: block;
+            margin: 0 auto;
+            border: 3px solid #0f3460;
+            border-radius: 5px;
+            background: #1a1a2e;
+        }
+        .info {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 10px;
+            color: #e94560;
+            font-weight: bold;
+        }
+        button {
+            background: #e94560;
+            color: white;
+            border: none;
+            padding: 5px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.3s;
+        }
+        button:hover {
+            background: #ff6b8b;
+            transform: scale(1.05);
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <canvas id="gameCanvas" width="600" height="400"></canvas>
+        <div class="info">
+            <span>Очков: <span id="score">0</span></span>
+            <button onclick="resetGame()">Заново</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreElement = document.getElementById('score');
+
+        // Игрок
+        let player = {
+            x: 100,
+            y: 300,
+            width: 30,
+            height: 30,
+            speed: 5,
+            velY: 0,
+            jumping: false,
+            grounded: false
+        };
+
+        // Платформы
+        let platforms = [
+            { x: 0, y: 350, width: 200, height: 20 },
+            { x: 250, y: 300, width: 100, height: 20 },
+            { x: 400, y: 250, width: 100, height: 20 },
+            { x: 500, y: 350, width: 100, height: 20 }
+        ];
+
+        // Монеты
+        let coins = [
+            { x: 270, y: 270, width: 15, height: 15, collected: false },
+            { x: 420, y: 220, width: 15, height: 15, collected: false },
+            { x: 520, y: 320, width: 15, height: 15, collected: false },
+            { x: 150, y: 320, width: 15, height: 15, collected: false }
+        ];
+
+        // Враг
+        let enemy = {
+            x: 300,
+            y: 280,
+            width: 25,
+            height: 25,
+            speed: 2,
+            dir: 1,
+            active: true
+        };
+
+        // Переменные игры
+        let keys = {};
+        let score = 0;
+        let gravity = 0.5;
+        let gameRunning = true;
+
+        // Управление
+        window.addEventListener('keydown', (e) => keys[e.key] = true);
+        window.addEventListener('keyup', (e) => keys[e.key] = false);
+
+        // Проверка столкновений
+        function checkCollision(rect1, rect2) {
+            return rect1.x < rect2.x + rect2.width &&
+                   rect1.x + rect1.width > rect2.x &&
+                   rect1.y < rect2.y + rect2.height &&
+                   rect1.y + rect1.height > rect2.y;
+        }
+
+        // Обновление игры
+        function update() {
+            if (!gameRunning) return;
+
+            // Горизонтальное движение
+            if (keys['ArrowLeft'] || keys['a'] || keys['ф']) player.x -= player.speed;
+            if (keys['ArrowRight'] || keys['d'] || keys['в']) player.x += player.speed;
+
+            // Прыжок
+            if ((keys['ArrowUp'] || keys['w'] || keys['ц']) && player.grounded) {
+                player.velY = -12;
+                player.grounded = false;
+            }
+
+            // Гравитация
+            player.velY += gravity;
+            player.y += player.velY;
+
+            // Столкновение с платформами
+            player.grounded = false;
+            for (let plat of platforms) {
+                if (checkCollision(player, plat)) {
+                    if (player.velY > 0 && player.y + player.height > plat.y && player.y < plat.y) {
+                        player.y = plat.y - player.height;
+                        player.velY = 0;
+                        player.grounded = true;
+                    } else if (player.velY < 0) {
+                        player.y = plat.y + plat.height;
+                        player.velY = 0;
+                    }
+                }
+            }
+
+            // Границы
+            if (player.y > canvas.height - player.height) {
+                player.y = canvas.height - player.height;
+                player.velY = 0;
+                player.grounded = true;
+            }
+            if (player.x < 0) player.x = 0;
+            if (player.x > canvas.width - player.width) player.x = canvas.width - player.width;
+
+            // Сбор монет
+            for (let coin of coins) {
+                if (!coin.collected && checkCollision(player, coin)) {
+                    coin.collected = true;
+                    score += 10;
+                    scoreElement.textContent = score;
+                }
+            }
+
+            // Движение врага
+            if (enemy.active) {
+                enemy.x += enemy.speed * enemy.dir;
+                if (enemy.x <= 250 || enemy.x >= 400) enemy.dir *= -1;
+
+                // Проверка столкновения с врагом
+                if (checkCollision(player, enemy)) {
+                    gameRunning = false;
+                    alert('Игра окончена! Очков: ' + score);
+                }
+            }
+
+            // Проверка победы
+            if (coins.every(c => c.collected)) {
+                gameRunning = false;
+                alert('Победа! Ты собрал все монеты!');
+            }
+        }
+
+        // Отрисовка
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Платформы
+            ctx.fillStyle = '#4a6fa5';
+            platforms.forEach(plat => {
+                ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
+                ctx.fillStyle = '#3a5a8a';
+                ctx.fillRect(plat.x + 2, plat.y + 2, plat.width - 4, plat.height - 4);
+                ctx.fillStyle = '#4a6fa5';
+            });
+
+            // Монеты
+            coins.forEach(coin => {
+                if (!coin.collected) {
+                    ctx.fillStyle = '#ffd700';
+                    ctx.beginPath();
+                    ctx.arc(coin.x + coin.width/2, coin.y + coin.height/2, coin.width/2, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#ffaa00';
+                    ctx.beginPath();
+                    ctx.arc(coin.x + coin.width/2 - 2, coin.y + coin.height/2 - 2, 3, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            });
+
+            // Враг
+            if (enemy.active) {
+                ctx.fillStyle = '#e94560';
+                ctx.fillRect(enemy.x, enemy.y, enemy.width, enemy.height);
+                ctx.fillStyle = '#ff6b8b';
+                ctx.fillRect(enemy.x + 3, enemy.y + 3, enemy.width - 6, enemy.height - 6);
+            }
+
+            // Игрок
+            ctx.fillStyle = '#4ecdc4';
+            ctx.fillRect(player.x, player.y, player.width, player.height);
+            ctx.fillStyle = '#45b7aa';
+            ctx.fillRect(player.x + 3, player.y + 3, player.width - 6, player.height - 6);
+        }
+
+        // Игровой цикл
+        function gameLoop() {
+            update();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Сброс игры
+        function resetGame() {
+            player = {
+                x: 100, y: 300, width: 30, height: 30,
+                speed: 5, velY: 0, jumping: false, grounded: false
+            };
+            coins.forEach(c => c.collected = false);
+            enemy.x = 300;
+            score = 0;
+            gameRunning = true;
+            scoreElement.textContent = score;
+        }
+
+        gameLoop();
+    </script>
+</body>
+</html>
